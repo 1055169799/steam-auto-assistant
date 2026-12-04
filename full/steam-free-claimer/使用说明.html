@@ -261,7 +261,7 @@
 
   <header class="hero">
     <h1>Steam 自动助手 · 使用说明</h1>
-    <p class="sub">这份说明不涉及任何编程知识，按顺序照做即可。<br>适用版本 2.1.4 ｜ 运行环境：Windows + Steam 客户端内置浏览器</p>
+    <p class="sub">这份说明不涉及任何编程知识，按顺序照做即可。<br>适用版本 2.1.5 ｜ 运行环境：Windows + Steam 客户端内置浏览器</p>
     <div class="badges">
       <span class="badge">喜加一</span>
       <span class="badge">自动启动</span>
@@ -554,8 +554,9 @@
       <p>在列表下方：</p>
       <ul>
         <li>「<strong>Steam 启动后自动运行勾选的游戏</strong>」——这是<strong>总开关</strong>，必须打开，否则勾了也不会自动跑；</li>
-        <li>「<strong>启动延迟</strong>」——Steam 起来之后等多少秒才开始启动游戏，<strong>默认 15 秒</strong>，可填 0～600。留出这几十秒是让 Steam 自己先把界面和云同步跑完，太早启动容易失败；</li>
+        <li>「<strong>启动延迟</strong>」——Steam 起来之后<strong>至少</strong>等多少秒才开始启动游戏，<strong>默认 15 秒</strong>，可填 0～600。留出这几十秒是让 Steam 自己先把界面和云同步跑完，太早启动容易失败；</li>
         <li>「<strong>每个游戏间隔</strong>」——两个游戏之间隔多少秒，<strong>默认 10 秒</strong>，可填 1～600。同时启动好几个游戏容易把机器卡住，所以默认留了间隔。</li>
+        <li>2.1.5 起，「启动延迟」不再是唯一的判断依据：到点之后助手还会读 Steam 自己的启动日志，确认客户端<strong>真的就绪</strong>（日志里出现本次会话的 <code>System startup time</code>）才开始发命令；Steam 起得慢时助手会自己多等，不会硬发。这两个秒数按默认值用即可，不用为了保险往大了调。</li>
       </ul>
     </div>
 
@@ -567,13 +568,13 @@
 
     <div class="step">
       <div class="step-title">第 5 步：下次启动 Steam，就自动运行了</div>
-      <p>保存好之后不需要做别的。<strong>下次把 Steam 完全退出、再重新启动</strong>，助手会在 Steam 起来后等「启动延迟」秒，然后按你勾选的先后顺序逐个启动游戏，每个之间间隔「间隔秒数」。</p>
+      <p>保存好之后不需要做别的。<strong>下次把 Steam 完全退出、再重新启动</strong>，助手会在 Steam 起来后等「启动延迟」秒、并确认 Steam 真的就绪，再按你勾选的先后顺序逐个启动游戏：每启动一个都会核对确实起来了，才继续下一个，每个之间间隔「间隔秒数」。</p>
       <p>几个要点：</p>
       <ul>
         <li><strong>只有 Steam 从「没开」变成「开着」的那一刻才会触发</strong>。Steam 已经开着的时候，你在面板上改配置、点保存，<strong>不会</strong>立刻触发；</li>
         <li><strong>同一次 Steam 会话只触发一次</strong>，不会反复启动；</li>
         <li>如果助手是在 Steam 已经开着之后才启动的，它会把这当成一次新会话，同样会触发一次；</li>
-        <li>每次触发都会在 <code>helper\helper.log</code> 里留一行「自动运行已排程：15 秒后依次启动 N 个游戏（间隔 10 秒）」，排查时可以直接翻它。</li>
+        <li>每次触发都会在 <code>helper\helper.log</code> 里留几行记录，排查时可以直接翻：先是「Steam 客户端已就绪（等待 N 秒），开始依次启动游戏」，接着每个游戏一行「自动运行：游戏名（第 N 次，…）」，确认到 Steam 的进程创建记录后补一行「自动运行完成：游戏名（已确认游戏进程启动）」，整轮结束是「本轮自动运行结束」；没确认成功的会写成「未确认游戏进程启动（…）」并自动重发。</li>
       </ul>
     </div>
 
@@ -685,12 +686,13 @@
       </ol>
       <p>还是没跑，就打开 <code>helper\helper.log</code> 看最后一次 Steam 启动的时间点前后有没有这几行：</p>
       <ul>
-        <li>有「检测到 Steam 运行中（会话 …）」+「自动运行已排程：15 秒后依次启动 N 个游戏」→ 已经排上了，再等等延迟时间；</li>
+        <li>有「检测到 Steam 运行中（会话 …）」+「Steam 客户端已就绪（等待 N 秒），开始依次启动游戏」→ 已经在执行了，继续往下看每个游戏的结果行；</li>
         <li>有「自动运行已开启，但没有勾选任何游戏，本次跳过」→ 勾选没写进去，回面板重新勾一下；</li>
         <li>有「自动运行未开启（autoStartEnabled=false），只做监视」→ 总开关没开或没保存；</li>
         <li>完全没有记录 → 助手当时没在运行。</li>
       </ul>
       <p>另外，exe 路径已失效（比如游戏被删了、盘符变了）的那一条会启动失败，但<strong>不影响其余游戏继续启动</strong>，失败原因同样记在 <code>helper\helper.log</code> 里。</p>
+      <p><strong>如果勾了多款、只起来一部分</strong>：2.1.5 起每款游戏都会核对 Steam 的进程创建记录，确认不了就记「未确认游戏进程启动（…）」，20 秒后自动重发，单款最多试 3 次；整轮结束后还会对没成功的那几款再补一轮。日志里如果一直停在「自动运行：xxx（第 N 次…）」而没有「自动运行完成」，说明那次启动 Steam 没接住（常见于客户端正在更新别的游戏、或界面尚未加载完），把「启动延迟」调大 10～20 秒再试即可。</p>
     </div>
 
     <div class="faq">
@@ -759,7 +761,7 @@
           <tr><th>文件</th><th>作用</th></tr>
         </thead>
         <tbody>
-          <tr><td><code>manifest.json</code></td><td>插件清单：名称「Steam 自动助手」、版本 2.1.4、权限（含商店页与库页面两个域名）、加载入口</td></tr>
+          <tr><td><code>manifest.json</code></td><td>插件清单：名称「Steam 自动助手」、版本 2.1.5、权限（含商店页与库页面两个域名）、加载入口</td></tr>
           <tr><td><code>content.js</code></td><td>核心逻辑：检索限免、比对库、领取，以及右下角「助手」悬浮球与双页签面板；在库页面自动切换为「自动启动优先」模式</td></tr>
           <tr><td><code>background.js</code></td><td>后台调度（普通浏览器环境下使用）</td></tr>
           <tr><td><code>popup.html</code> / <code>popup.js</code> / <code>popup.css</code></td><td>弹出面板（普通 Chrome 环境使用；Steam 内置浏览器不显示）</td></tr>
@@ -791,9 +793,38 @@
       </table>
     </div>
 
+    <h2>九、更新记录</h2>
+    <div class="warn">
+      <p><strong>2.1.5（2026-12-04）：自动启动的稳定性修复</strong></p>
+      <p><strong>问题</strong>：勾选多款游戏时，Steam 启动后常常只起来一两款，剩下的点了没反应，日志里也看不出哪里断的。</p>
+      <p><strong>原因</strong>：旧逻辑是「延迟秒数一到，把勾选的游戏挨个发一遍启动命令，发出去就当成功」。但 Steam 从进程出现到真正能接受启动请求，中间还有界面加载、云同步的时间，机器上实测 18～91 秒都有可能。固定的 15 秒一旦不够，靠前发出的请求就被 Steam 直接丢弃，几个请求同时发还会互相打断。</p>
+      <p><strong>改动</strong>：</p>
+      <ul>
+        <li><strong>就绪判定改读 Steam 自己的日志</strong>：不再只看「启动延迟」的秒数，而是等 <code>Steam\logs\console_log.txt</code> 出现本次会话的 <code>System startup time</code> 才算真的就绪，然后才开始发命令（最多等 7 分钟）；</li>
+        <li><strong>修复部分电脑因网络原因 Steam 启动较慢而导致的自启动失效</strong>：登录服务器响应慢、云同步卡顿时，客户端就绪时间会被拉长到远超固定延迟，旧版在这种情况下整批游戏都会被丢弃；新版以客户端日志判定就绪，网络慢就自己多等，不再依赖固定秒数；</li>
+        <li><strong>逐个确认后再发下一个</strong>：每发一个都去日志里核对 Steam 的受理记录（<code>GameAction ... LaunchApp</code>）和进程创建记录（<code>Game process added</code>），确认后才继续下一个；</li>
+        <li><strong>失败自动重发</strong>：发出后 20 秒内没有受理记录，判定为被丢弃，自动重发，单款最多 3 次；</li>
+        <li><strong>收尾补启动一轮</strong>：整轮结束后，对没确认成功的那几款再统一补发一轮；</li>
+        <li><strong>不会重复拉起</strong>：发送前先查该游戏是否已经在运行，已在运行则跳过；</li>
+        <li><strong>日志更细</strong>：每款游戏都记「第 N 次」「已确认游戏进程启动」或「未确认游戏进程启动（…）」，从日志就能看出断在哪一步；</li>
+        <li>「启动延迟」的含义从固定等待变为<strong>最少等待</strong>，按默认 15 秒用即可，Steam 起得慢时助手会自己多等。</li>
+      </ul>
+      <p><strong>实测</strong>（2026-12-04 09:21，勾选 3 款、延迟 15 秒、间隔 10 秒）：Wallpaper Engine、Bongo Cat、VPet 三款全部启动成功，每款都带「已确认游戏进程启动」，未触发补启动轮。</p>
+      <p>只需更新 <code>helper\helper.ps1</code>，配置与勾选不用重设；更新后重启一次助手（或重启 Steam）即可生效。</p>
+      <p><strong>2.1.4 及更早</strong></p>
+      <ul>
+        <li><strong>2.1.4</strong>：修复 Steam 库页面悬浮球消失、重复出现「幽灵球」、拖拽后被挤出屏幕的问题；</li>
+        <li><strong>2.1.3</strong>：支持在 Steam 库页面使用，悬浮球位置增加多重校验；</li>
+        <li><strong>2.1.2</strong>：改正安装步骤与「改完必须完全退出 Steam」的说明，修复开机自启；</li>
+        <li><strong>2.1.0 / 2.0.0</strong>：新增「自动启动」功能与本地助手组件；</li>
+        <li><strong>1.0.0</strong>：喜加一（检索限免、比对库、自动领取）基础版本。</li>
+      </ul>
+    </div>
+
+
     <footer>
       <p>祝你把该领的都领完，库里的数字一直涨，游戏也不用一个个手点了。</p>
-      <p class="kv">Steam 自动助手 · 使用说明 ｜ 版本 2.1.4</p>
+      <p class="kv">Steam 自动助手 · 使用说明 ｜ 版本 2.1.5</p>
     </footer>
 
   </main>

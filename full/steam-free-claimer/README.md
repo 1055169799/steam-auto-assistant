@@ -111,11 +111,17 @@ POST /freelicense/addfreelicense/{subid}
 
 ```
 steam-free-claimer/
-├── manifest.json      MV3 清单
+├── manifest.json      MV3 清单（版本 2.1.5）
 ├── background.js      后台调度：标签页管理、定时任务、报告持久化
 ├── content.js         页面内执行器：检索、库比对、领取（核心逻辑）
 ├── popup.html/js/css  弹出面板
 ├── options.html/js    设置页
+├── helper/            本地助手（PowerShell）：游戏库扫描 + Steam 启动后自动运行游戏
+│   ├── helper.ps1         主程序：本地 HTTP 接口（127.0.0.1:17380）+ 扫描 + 启动逻辑
+│   ├── start-helper.vbs   无窗口启动
+│   ├── config.json        总开关 / 延迟 / 间隔 / 已勾选的游戏
+│   └── custom-games.json  自定义 exe 列表
+├── 使用说明.md / .html    面向使用者的完整说明
 └── README.md
 ```
 
@@ -151,5 +157,60 @@ steam-free-claimer/
 
 **Q：CEF 版本较老导致 MV3 报错**
 可以改写为 MV2：把 manifest 的 `manifest_version` 改为 2，`background.service_worker` 改为 `background.scripts`，并把 `chrome.storage.session` 全部替换为 `chrome.storage.local`。
+
+---
+
+## 八、更新记录
+
+### 2.1.5（2026-12-04）
+
+自动启动（`helper/helper.ps1`）的稳定性修复。扩展本体无逻辑改动，仅版本号同步。
+
+**问题**：勾选多款游戏时，Steam 启动后只起来一两款，其余静默失败，日志里看不出断点。
+
+**根因**：`-applaunch` 请求在 Steam 客户端完成初始化之前发出，会被直接丢弃。实测本机一次会话 `System startup time: 91.33 seconds`，而旧实现固定 `delaySeconds=15` 就开始发送，多个请求并发还会互相打断。
+
+**修复**：修复部分电脑因为网络原因 Steam 启动较慢而导致的自启动失效——这类电脑上客户端完成登录、云同步的耗时远超固定 `delaySeconds`（实测本机 91 秒），旧版到点即发、请求被丢弃；2.1.5 改为以客户端日志判定就绪，网络慢时会自适应多等（上限 420 秒），不再依赖固定秒数。
+
+**实现变更**：
+
+| 项 | 旧实现（≤2.1.4） | 新实现（2.1.5） |
+|---|---|---|
+| 就绪判定 | 固定等待 `delaySeconds` 秒 | 轮询 `Steam\logs\console_log.txt`，出现本次会话的 `System startup time` 才视为就绪（上限 420 秒） |
+| 发送方式 | 批量并发发送 `-applaunch` | 串行：发一个、等回执、再发下一个 |
+| 成功判定 | 命令发出即视为成功 | 日志出现 `GameAction ... LaunchApp`（受理）且 `Game process added`（进程创建）才算成功，单次最多等 75 秒 |
+| 失败处理 | 无 | 20 秒未受理判定为丢弃并重发，单款最多 3 次；整轮结束后对未确认项补启动一轮 |
+| 重复启动 | 可能重复拉起 | 发送前检查游戏进程是否已存在，已在运行则跳过 |
+
+**新增函数**：`Test-SteamClientReady`、`Get-SteamLogPath`、`Get-SteamLogTail`、`ConvertFrom-SteamLogTime`、`Get-GameLaunchSignal`、`Test-GameAlreadyRunning`、`Reset-RunState`、`Start-RunQueue`
+
+**关键参数**：`MaxAttempts=3`、`AcceptSeconds=20`、`LaunchWaitSeconds=75`、`ReadyMaxWaitSeconds=420`
+
+**验证**：2026-12-04 09:21 完整实测，勾选 3 款（Wallpaper Engine / Bongo Cat / VPet），延迟 15 秒、间隔 10 秒，三款均确认进程启动，未触发补启动轮。
+
+**兼容性**：只替换 `helper/helper.ps1`，`config.json` 与 `custom-games.json` 格式不变；`manifest.json` 版本号为 2.1.5。
+
+### 2.1.4
+
+- 修复 Steam 库页面悬浮球消失、重复出现幽灵球、拖拽后被挤出屏幕的问题（`content.js` 定位与去重逻辑）
+
+### 2.1.3
+
+- 支持在 Steam 库页面（`steamloopback.host`）使用，悬浮球定位增加多重校验
+
+### 2.1.2
+
+- 修正安装步骤与「改完必须完全退出 Steam」的说明，修复开机自启脚本
+
+### 2.1.0 / 2.0.0
+
+- 新增「自动启动」功能与本地助手（`helper/`）
+
+### 1.0.0
+
+- 喜加一：检索限免、比对库、自动领取
+
+---
+
 *（内容由AI生成，仅供参考）*
 *（内容由AI生成，仅供参考）*
